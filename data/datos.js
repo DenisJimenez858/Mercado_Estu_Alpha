@@ -10,8 +10,15 @@ export const publicacionesIniciales = [
     carrera: "General",
     precio: 12000,
     vendedor: "Carlos Pérez",
-    estadoRegistro: "En Custodia", // El artículo ya está en la oficina
-    integridad: "Buen estado"
+    vendedorCorreo: "carlos@ucr.ac.cr",
+    telefono: "8888-1111",
+    imagen: null,
+    creadoEn: "2026-05-10T14:00:00.000Z",
+    estadoRegistro: "En Custodia",
+    integridad: "Buen estado",
+    estadoModeracion: "Aprobado",
+    revisadoPor: "admin@mercado.com",
+    revisadoEn: "2026-05-10T15:00:00.000Z"
   },
   {
     id: "prod-002",
@@ -22,8 +29,15 @@ export const publicacionesIniciales = [
     carrera: "Informática",
     precio: 18000,
     vendedor: "Ana Gómez",
-    estadoRegistro: "Registrado", // El estudiante aún no lo entrega físicamente
-    integridad: "Como nuevo"
+    vendedorCorreo: "ana@ucr.ac.cr",
+    telefono: "8888-2222",
+    imagen: null,
+    creadoEn: "2026-05-18T09:30:00.000Z",
+    estadoRegistro: "Registrado",
+    integridad: "Como nuevo",
+    estadoModeracion: "Aprobado",
+    revisadoPor: "admin@mercado.com",
+    revisadoEn: "2026-05-18T10:00:00.000Z"
   },
   {
     id: "serv-001",
@@ -34,8 +48,15 @@ export const publicacionesIniciales = [
     carrera: "Informática",
     precio: 15000,
     vendedor: "Luis Ramírez",
-    estadoRegistro: "Activo", // Los servicios no requieren custodia
-    integridad: "N/A"
+    vendedorCorreo: "luis@ucr.ac.cr",
+    telefono: "8888-3333",
+    imagen: null,
+    creadoEn: "2026-04-22T11:15:00.000Z",
+    estadoRegistro: "Activo",
+    integridad: "N/A",
+    estadoModeracion: "Aprobado",
+    revisadoPor: "admin@mercado.com",
+    revisadoEn: "2026-04-22T12:00:00.000Z"
   },
   {
     id: "prod-003",
@@ -43,10 +64,34 @@ export const publicacionesIniciales = [
     nombre: "Gafas de Seguridad para Laboratorio",
     descripcion: "Gafas transparentes anti-empañamiento. Usadas un semestre.",
     categoria: "Laboratorio",
-    carrera: "Turismo / Biología",
+    carrera: "Turismo",
     precio: 3000,
     vendedor: "Sofía Castro",
-    estadoRegistro: "Vendido", 
-    integridad: "Usado"
+    vendedorCorreo: "sofia@ucr.ac.cr",
+    telefono: "8888-4444",
+    imagen: null,
+    creadoEn: "2026-03-05T16:45:00.000Z",
+    estadoRegistro: "Vendido",
+    integridad: "Usado",
+    estadoModeracion: "Aprobado",
+    revisadoPor: "admin@mercado.com",
+    revisadoEn: "2026-03-05T17:00:00.000Z"
+  },
+  {
+    id: "prod-004",
+    tipo: "producto",
+    nombre: "Audífonos JBL Tune 510BT",
+    descripcion: "Bluetooth, batería para 40 horas. Excelente para clases en línea.",
+    categoria: "Electrónica",
+    carrera: "General",
+    precio: 22000,
+    vendedor: "Juan Perez",
+    vendedorCorreo: "estudiante@gmail.com",
+    telefono: "8888-5555",
+    imagen: null,
+    creadoEn: "2026-06-01T10:00:00.000Z",
+    estadoRegistro: "Registrado",
+    integridad: "Buen estado",
+    estadoModeracion: "Pendiente"
   }
 ];
