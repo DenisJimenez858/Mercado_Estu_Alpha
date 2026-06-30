@@ -8,6 +8,7 @@ import {
   getPendientes,
   aprobarPublicacion,
   rechazarPublicacion,
+  eliminarPublicacion,
 } from '../../lib/publicaciones';
 import {
   getConfig,
@@ -18,10 +19,13 @@ import {
 } from '../../lib/config';
 import { placeholderDe } from '../../lib/funciones';
 import { useAuth } from '../../lib/AuthContext';
+import { useToast } from '../../lib/ToastContext';
 import RutaProtegida from '../../components/RutaProtegida';
+import ModalConfirmar from '../../components/ModalConfirmar';
 
 export default function Administracion() {
   const { usuario } = useAuth();
+  const { mostrarExito, mostrarInfo } = useToast();
   const [pestanaActiva, setPestanaActiva] = useState('inventario');
   const [inventario, setInventario] = useState([]);
   const [pendientes, setPendientes] = useState([]);
@@ -29,6 +33,9 @@ export default function Administracion() {
   const [carreras, setCarreras] = useState([]);
   const [nuevaCategoria, setNuevaCategoria] = useState('');
   const [nuevaCarrera, setNuevaCarrera] = useState('');
+  const [cargandoInventario, setCargandoInventario] = useState(true);
+  const [procesandoId, setProcesandoId] = useState(null);
+  const [idEliminar, setIdEliminar] = useState(null);
 
   const recargar = async () => {
     setInventario(await getPublicaciones({ ordenarPorRecientes: false }));
@@ -36,7 +43,7 @@ export default function Administracion() {
   };
 
   useEffect(() => {
-    recargar();
+    recargar().then(() => setCargandoInventario(false));
     getConfig().then((cfg) => {
       setCategorias(cfg.categorias);
       setCarreras(cfg.carreras);
@@ -46,18 +53,25 @@ export default function Administracion() {
   const recibirFisico = async (id) => {
     await actualizarEstado(id, 'En Custodia');
     await recargar();
+    mostrarExito('Artículo marcado como "En Custodia".');
   };
 
   const aprobar = async (id) => {
+    setProcesandoId(id);
     await aprobarPublicacion(id, usuario?.correo ?? 'admin');
     await recargar();
+    setProcesandoId(null);
+    mostrarExito('Publicación aprobada.');
   };
 
   const rechazar = async (id) => {
     const motivo = window.prompt('Motivo del rechazo (visible para el estudiante):');
     if (!motivo || !motivo.trim()) return;
+    setProcesandoId(id);
     await rechazarPublicacion(id, usuario?.correo ?? 'admin', motivo.trim());
     await recargar();
+    setProcesandoId(null);
+    mostrarExito('Publicación rechazada.');
   };
 
   const agregarCategoria = async (e) => {
@@ -65,11 +79,13 @@ export default function Administracion() {
     const cfg = await agregarCategoriaConfig(nuevaCategoria);
     setCategorias(cfg.categorias);
     setNuevaCategoria('');
+    mostrarExito('Categoría agregada.');
   };
 
   const eliminarCategoria = async (cat) => {
     const cfg = await eliminarCategoriaConfig(cat);
     setCategorias(cfg.categorias);
+    mostrarInfo('Categoría eliminada.');
   };
 
   const agregarCarrera = async (e) => {
@@ -77,11 +93,13 @@ export default function Administracion() {
     const cfg = await agregarCarreraConfig(nuevaCarrera);
     setCarreras(cfg.carreras);
     setNuevaCarrera('');
+    mostrarExito('Carrera agregada.');
   };
 
   const eliminarCarrera = async (carr) => {
     const cfg = await eliminarCarreraConfig(carr);
     setCarreras(cfg.carreras);
+    mostrarInfo('Carrera eliminada.');
   };
 
   // --- CÁLCULOS MATEMÁTICOS ---
@@ -102,16 +120,16 @@ export default function Administracion() {
           <p className="text-gray-600 mt-2">Gestión interna y configuración del sistema.</p>
         </div>
         
-        <div className="flex bg-gray-100 rounded-lg p-1">
+        <div className="flex bg-gray-100 rounded-lg p-1 overflow-x-auto max-w-full">
           <button
             onClick={() => setPestanaActiva('inventario')}
-            className={`px-6 py-2 rounded-md text-sm font-bold transition ${pestanaActiva === 'inventario' ? 'bg-white text-[#005da4] shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+            className={`px-6 py-2 rounded-md text-sm font-bold transition whitespace-nowrap ${pestanaActiva === 'inventario' ? 'bg-white text-[#005da4] shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
           >
             Inventario
           </button>
           <button
             onClick={() => setPestanaActiva('moderacion')}
-            className={`px-6 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 ${pestanaActiva === 'moderacion' ? 'bg-white text-[#005da4] shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+            className={`px-6 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 whitespace-nowrap ${pestanaActiva === 'moderacion' ? 'bg-white text-[#005da4] shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
           >
             Moderación
             {pendientes.length > 0 && (
@@ -122,7 +140,7 @@ export default function Administracion() {
           </button>
           <button
             onClick={() => setPestanaActiva('configuracion')}
-            className={`px-6 py-2 rounded-md text-sm font-bold transition ${pestanaActiva === 'configuracion' ? 'bg-white text-[#005da4] shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+            className={`px-6 py-2 rounded-md text-sm font-bold transition whitespace-nowrap ${pestanaActiva === 'configuracion' ? 'bg-white text-[#005da4] shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
           >
             Ajustes del Sistema
           </button>
@@ -150,49 +168,68 @@ export default function Administracion() {
 
           {/* Tabla de Gestión */}
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-[#0a233f] text-white text-xs uppercase tracking-widest">
-                  <th className="p-4 font-semibold">ID</th>
-                  <th className="p-4 font-semibold">Producto</th>
-                  <th className="p-4 font-semibold">Vendedor</th>
-                  <th className="p-4 font-semibold">Estado</th>
-                  <th className="p-4 font-semibold text-right">Acción</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200 text-sm">
-                {inventario.map((item) => (
-                  <tr key={item.id} className="hover:bg-gray-50 transition">
-                    <td className="p-4 text-gray-500 font-mono text-xs">{item.id.slice(0, 8)}...</td>
-                    <td className="p-4 font-bold text-[#005da4]">{item.nombre}</td>
-                    <td className="p-4 text-gray-600">{item.vendedor}</td>
-                    <td className="p-4">
-                      <span className={`px-3 py-1 rounded-full text-xs font-bold ${
-                        item.estadoRegistro === 'En Custodia' 
-                          ? 'bg-green-100 text-green-800 border border-green-200' 
-                          : 'bg-yellow-100 text-yellow-800 border border-yellow-200'
-                      }`}>
-                        {item.estadoRegistro}
-                      </span>
-                    </td>
-                    <td className="p-4 text-right">
-                      {item.estadoRegistro !== 'En Custodia' ? (
-                        <button 
-                          onClick={() => recibirFisico(item.id)}
-                          className="bg-[#00c0f3] text-white px-4 py-1.5 rounded font-bold hover:bg-[#005da4] transition shadow-sm text-xs"
-                        >
-                          Recibir Físico
-                        </button>
-                      ) : (
-                        <span className="text-gray-400 font-bold text-xs">Recibido ✓</span>
-                      )}
-                    </td>
-                  </tr>
+            {cargandoInventario ? (
+              <div className="p-4 space-y-3">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <div key={i} className="h-12 bg-gray-200 rounded animate-pulse" />
                 ))}
-              </tbody>
-            </table>
-            {inventario.length === 0 && (
-              <div className="p-8 text-center text-gray-500">No hay artículos registrados en el sistema.</div>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="min-w-[600px] w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-[#0a233f] text-white text-xs uppercase tracking-widest">
+                      <th className="p-4 font-semibold">ID</th>
+                      <th className="p-4 font-semibold">Producto</th>
+                      <th className="p-4 font-semibold">Vendedor</th>
+                      <th className="p-4 font-semibold">Estado</th>
+                      <th className="p-4 font-semibold text-right">Acción</th>
+                      <th className="p-4 font-semibold text-right">Eliminar</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-200 text-sm">
+                    {inventario.map((item) => (
+                      <tr key={item.id} className="hover:bg-gray-50 transition">
+                        <td className="p-4 text-gray-500 font-mono text-xs">{item.id.slice(0, 8)}...</td>
+                        <td className="p-4 font-bold text-[#005da4]">{item.nombre}</td>
+                        <td className="p-4 text-gray-600">{item.vendedor}</td>
+                        <td className="p-4">
+                          <span className={`px-3 py-1 rounded-full text-xs font-bold ${
+                            item.estadoRegistro === 'En Custodia'
+                              ? 'bg-green-100 text-green-800 border border-green-200'
+                              : 'bg-yellow-100 text-yellow-800 border border-yellow-200'
+                          }`}>
+                            {item.estadoRegistro}
+                          </span>
+                        </td>
+                        <td className="p-4 text-right">
+                          {item.estadoRegistro !== 'En Custodia' ? (
+                            <button
+                              onClick={() => recibirFisico(item.id)}
+                              className="bg-[#00c0f3] text-white px-4 py-1.5 rounded font-bold hover:bg-[#005da4] transition shadow-sm text-xs min-w-[110px]"
+                            >
+                              Recibir Físico
+                            </button>
+                          ) : (
+                            <span className="text-gray-400 font-bold text-xs">Recibido ✓</span>
+                          )}
+                        </td>
+                        <td className="p-4 text-right">
+                          <button
+                            onClick={() => setIdEliminar(item.id)}
+                            className="bg-red-500 text-white px-4 py-1.5 rounded font-bold hover:bg-red-600 transition shadow-sm text-xs min-w-[90px]"
+                          >
+                            Eliminar
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {inventario.length === 0 && (
+                  <div className="p-8 text-center text-gray-500">No hay artículos registrados en el sistema.</div>
+                )}
+              </div>
             )}
           </div>
         </div>
@@ -209,7 +246,11 @@ export default function Administracion() {
             </p>
           </div>
 
-          {pendientes.length === 0 ? (
+          {cargandoInventario ? (
+            <div className="bg-white p-12 rounded-lg border border-gray-200 text-center text-gray-500">
+              Cargando pendientes...
+            </div>
+          ) : pendientes.length === 0 ? (
             <div className="bg-white p-12 rounded-lg border border-gray-200 text-center">
               <span className="text-5xl mb-3 block">✓</span>
               <p className="text-lg font-bold text-gray-700">No hay publicaciones pendientes</p>
@@ -265,15 +306,17 @@ export default function Administracion() {
                       <div className="mt-auto flex flex-wrap gap-2">
                         <button
                           onClick={() => aprobar(item.id)}
-                          className="bg-green-600 text-white px-4 py-2 rounded font-bold text-sm hover:bg-green-700 transition shadow-sm"
+                          disabled={procesandoId === item.id}
+                          className="bg-green-600 text-white px-4 py-2 rounded font-bold text-sm hover:bg-green-700 transition shadow-sm min-w-[100px] disabled:opacity-60 disabled:cursor-not-allowed"
                         >
-                          ✓ Aprobar
+                          {procesandoId === item.id ? '...' : '✓ Aprobar'}
                         </button>
                         <button
                           onClick={() => rechazar(item.id)}
-                          className="bg-red-600 text-white px-4 py-2 rounded font-bold text-sm hover:bg-red-700 transition shadow-sm"
+                          disabled={procesandoId === item.id}
+                          className="bg-red-600 text-white px-4 py-2 rounded font-bold text-sm hover:bg-red-700 transition shadow-sm min-w-[100px] disabled:opacity-60 disabled:cursor-not-allowed"
                         >
-                          ✕ Rechazar
+                          {procesandoId === item.id ? '...' : '✕ Rechazar'}
                         </button>
                       </div>
                     </div>
@@ -349,6 +392,20 @@ export default function Administracion() {
 
         </div>
       )}
+
+      <ModalConfirmar
+        abierto={idEliminar !== null}
+        titulo="Eliminar registro"
+        mensaje="¿Eliminar este registro permanentemente?"
+        textoConfirmar="Eliminar"
+        onConfirmar={async () => {
+          await eliminarPublicacion(idEliminar);
+          setIdEliminar(null);
+          await recargar();
+          mostrarInfo('Registro eliminado.');
+        }}
+        onCancelar={() => setIdEliminar(null)}
+      />
     </main>
     </RutaProtegida>
   );

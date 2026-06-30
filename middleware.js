@@ -1,7 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse } from 'next/server';
 
-const RUTAS_AUTH = ['/registro', '/perfil'];
+const RUTAS_AUTH = ['/registro', '/perfil', '/editar'];
 const RUTAS_ADMIN = ['/administracion'];
 
 export async function middleware(request) {
@@ -29,8 +29,8 @@ export async function middleware(request) {
   const { data: { user } } = await supabase.auth.getUser();
   const { pathname } = request.nextUrl;
 
-  const esRutaAuth = RUTAS_AUTH.some((ruta) => pathname.startsWith(ruta));
-  const esRutaAdmin = RUTAS_ADMIN.some((ruta) => pathname.startsWith(ruta));
+  const esRutaAuth = RUTAS_AUTH.some((ruta) => pathname === ruta || pathname.startsWith(`${ruta}/`));
+  const esRutaAdmin = RUTAS_ADMIN.some((ruta) => pathname === ruta || pathname.startsWith(`${ruta}/`));
 
   if ((esRutaAuth || esRutaAdmin) && !user) {
     return NextResponse.redirect(new URL('/login', request.url));
@@ -52,5 +52,5 @@ export async function middleware(request) {
 }
 
 export const config = {
-  matcher: ['/registro', '/perfil', '/administracion'],
+  matcher: ['/registro', '/perfil', '/administracion', '/editar/:path*'],
 };

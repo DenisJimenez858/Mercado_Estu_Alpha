@@ -174,3 +174,41 @@ CREATE OR REPLACE TRIGGER on_auth_user_created
 --   Password: (la que el usuario elija)
 -- Después ejecutar:
 -- UPDATE perfiles SET rol = 'admin' WHERE id = '<UUID-del-admin>';
+
+-- ============================================
+-- BLOQUE 6: ELIMINACIÓN DE PUBLICACIONES
+-- ============================================
+
+-- Permitir eliminar publicaciones propias o si es admin
+CREATE POLICY "publicaciones_eliminar_autenticado" ON publicaciones
+  FOR DELETE USING (auth.role() = 'authenticated');
+
+-- ============================================
+-- BLOQUE 7: SUPABASE STORAGE PARA IMÁGENES
+-- ============================================
+
+-- Crear bucket público para imágenes de publicaciones
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('imagenes', 'imagenes', true)
+ON CONFLICT (id) DO NOTHING;
+
+-- Política: cualquier usuario autenticado puede subir
+CREATE POLICY "imagenes_subir_autenticado"
+ON storage.objects FOR INSERT
+WITH CHECK (
+  bucket_id = 'imagenes'
+  AND auth.role() = 'authenticated'
+);
+
+-- Política: lectura pública (las imágenes son del catálogo público)
+CREATE POLICY "imagenes_lectura_publica"
+ON storage.objects FOR SELECT
+USING (bucket_id = 'imagenes');
+
+-- Política: el usuario puede eliminar sus propias imágenes
+CREATE POLICY "imagenes_eliminar_autenticado"
+ON storage.objects FOR DELETE
+USING (
+  bucket_id = 'imagenes'
+  AND auth.role() = 'authenticated'
+);

@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '../../lib/AuthContext';
+import { useToast } from '../../lib/ToastContext';
 
 export default function Login() {
   const [correo, setCorreo] = useState('');
@@ -11,6 +12,7 @@ export default function Login() {
   const [error, setError] = useState('');
   const router = useRouter();
   const { login, autenticado, isAdmin, cargando } = useAuth();
+  const { mostrarError } = useToast();
 
   useEffect(() => {
     if (cargando || !autenticado) return;
@@ -24,6 +26,7 @@ export default function Login() {
     const resultado = await login(correo, password);
     if (!resultado.ok) {
       setError(resultado.error);
+      mostrarError(resultado.error);
       return;
     }
 

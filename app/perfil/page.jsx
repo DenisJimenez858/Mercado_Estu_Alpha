@@ -2,17 +2,34 @@
 
 import { useState, useEffect } from 'react';
 import PublicacionCard from '../../components/PublicacionCard';
+import SkeletonCard from '../../components/SkeletonCard';
 import RutaProtegida from '../../components/RutaProtegida';
 import { useAuth } from '../../lib/AuthContext';
-import { getMisPublicaciones } from '../../lib/publicaciones';
+import { useToast } from '../../lib/ToastContext';
+import { getMisPublicaciones, eliminarPublicacion } from '../../lib/publicaciones';
 
 export default function Perfil() {
   const { usuario } = useAuth();
+  const { mostrarExito, mostrarError } = useToast();
   const [misArticulos, setMisArticulos] = useState([]);
+  const [cargando, setCargando] = useState(true);
 
   useEffect(() => {
-    getMisPublicaciones(usuario).then(setMisArticulos);
+    getMisPublicaciones(usuario).then((pubs) => {
+      setMisArticulos(pubs);
+      setCargando(false);
+    });
   }, [usuario]);
+
+  const manejarEliminar = async (id) => {
+    const resultado = await eliminarPublicacion(id);
+    if (resultado.ok) {
+      mostrarExito('Publicación eliminada.');
+      setMisArticulos((prev) => prev.filter((a) => a.id !== id));
+    } else {
+      mostrarError('No se pudo eliminar la publicación.');
+    }
+  };
 
   return (
     <RutaProtegida requiereAuth>
@@ -37,10 +54,20 @@ export default function Perfil() {
         Las publicaciones nuevas pasan por revisión administrativa antes de aparecer en el catálogo público.
       </p>
 
-      {misArticulos.length > 0 ? (
+      {cargando ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {Array.from({ length: 3 }).map((_, i) => <SkeletonCard key={i} />)}
+        </div>
+      ) : misArticulos.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {misArticulos.map((item) => (
-            <PublicacionCard key={item.id} item={item} />
+            <PublicacionCard
+              key={item.id}
+              item={item}
+              correoUsuario={usuario?.correo}
+              esPaginaPerfil={true}
+              onEliminar={manejarEliminar}
+            />
           ))}
         </div>
       ) : (

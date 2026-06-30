@@ -5,16 +5,18 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '../../lib/AuthContext';
 import { crearPublicacion } from '../../lib/publicaciones';
 import { getConfig } from '../../lib/config';
-import { comprimirImagen } from '../../lib/funciones';
+import { subirImagen } from '../../lib/storage';
 import RutaProtegida from '../../components/RutaProtegida';
+import { useToast } from '../../lib/ToastContext';
 
 const MAX_TAMANO_MB = 5;
 
 export default function Registro() {
   const router = useRouter();
   const { usuario } = useAuth();
+  const { mostrarExito, mostrarError } = useToast();
 
-  const [mostrarExito, setMostrarExito] = useState(false);
+  const [enviando, setEnviando] = useState(false);
 
   const [categoriasDisponibles, setCategoriasDisponibles] = useState([]);
   const [carrerasDisponibles, setCarrerasDisponibles] = useState([]);
@@ -29,15 +31,15 @@ export default function Registro() {
 
   const [urlImagen, setUrlImagen] = useState('');
   const [archivoImagen, setArchivoImagen] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState(null);
   const [errorImagen, setErrorImagen] = useState('');
-  const [procesandoImagen, setProcesandoImagen] = useState(false);
   const inputArchivoRef = useRef(null);
 
   const [nombreVendedor, setNombreVendedor] = useState('');
   const [telefono, setTelefono] = useState('');
 
   // El archivo local tiene prioridad sobre la URL pegada
-  const imagenFinal = archivoImagen || urlImagen.trim() || null;
+  const imagenFinal = previewUrl || urlImagen.trim() || null;
 
   useEffect(() => {
     getConfig().then((cfg) => {
@@ -49,6 +51,13 @@ export default function Registro() {
   useEffect(() => {
     if (usuario?.nombre) setNombreVendedor(usuario.nombre);
   }, [usuario]);
+
+  // Libera el blob URL anterior cuando cambia o al desmontar
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
 
   const manejarNombre = (e) => {
     const valorLimpio = e.target.value.replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑ\s]/g, "");
@@ -62,7 +71,7 @@ export default function Registro() {
     setTelefono(valor);
   };
 
-  const manejarArchivo = async (e) => {
+  const manejarArchivo = (e) => {
     const file = e.target.files?.[0];
     setErrorImagen('');
     if (!file) return;
@@ -78,19 +87,13 @@ export default function Registro() {
       return;
     }
 
-    setProcesandoImagen(true);
-    try {
-      const dataURL = await comprimirImagen(file);
-      setArchivoImagen(dataURL);
-    } catch (err) {
-      setErrorImagen(err.message || 'No se pudo procesar la imagen.');
-    } finally {
-      setProcesandoImagen(false);
-    }
+    setArchivoImagen(file);
+    setPreviewUrl(URL.createObjectURL(file));
   };
 
   const quitarImagen = () => {
     setArchivoImagen(null);
+    setPreviewUrl(null);
     setUrlImagen('');
     setErrorImagen('');
     if (inputArchivoRef.current) inputArchivoRef.current.value = '';
@@ -98,8 +101,22 @@ export default function Registro() {
 
   const manejarSubmit = async (e) => {
     e.preventDefault();
+    setEnviando(true);
 
-    await crearPublicacion({
+    let imagenParaGuardar = null;
+    if (archivoImagen) {
+      const urlSubida = await subirImagen(archivoImagen);
+      if (!urlSubida) {
+        setEnviando(false);
+        mostrarError('No se pudo subir la imagen.');
+        return;
+      }
+      imagenParaGuardar = urlSubida;
+    } else if (urlImagen.trim()) {
+      imagenParaGuardar = urlImagen.trim();
+    }
+
+    const resultado = await crearPublicacion({
       tipo,
       nombre: nombreProducto,
       descripcion,
@@ -109,24 +126,22 @@ export default function Registro() {
       vendedor: nombreVendedor,
       vendedorCorreo: usuario?.correo ?? null,
       telefono,
-      imagen: imagenFinal,
+      imagen: imagenParaGuardar,
     });
 
-    setMostrarExito(true);
+    if (!resultado) {
+      setEnviando(false);
+      mostrarError('No se pudo crear la publicación.');
+      return;
+    }
+
+    mostrarExito('Publicación enviada a revisión.');
     setTimeout(() => router.push('/catalogo'), 2000);
   };
 
   return (
     <RutaProtegida requiereAuth>
     <main className="min-h-screen p-8 max-w-3xl mx-auto relative overflow-hidden">
-      <div className={`fixed top-24 right-8 z-50 bg-green-500 text-white px-6 py-4 rounded-lg shadow-2xl font-bold flex items-start gap-3 transition-transform duration-500 max-w-sm ${mostrarExito ? 'translate-x-0 opacity-100' : 'translate-x-full opacity-0'}`}>
-        <span className="text-2xl">✓</span>
-        <div>
-          <p className="text-sm uppercase tracking-wider opacity-80">Registro enviado</p>
-          <p>Tu publicación quedó en revisión. Un administrador la aprobará antes de aparecer en el catálogo.</p>
-        </div>
-      </div>
-
       <div className="bg-white p-8 rounded-xl shadow-sm border-t-4 border-[#00c0f3]">
         <h1 className="text-3xl font-black text-[#005da4] uppercase tracking-tighter mb-2">Publicar Artículo</h1>
         <p className="text-gray-600 mb-8 border-b pb-4">
@@ -195,15 +210,11 @@ export default function Registro() {
                 type="file"
                 accept="image/*"
                 onChange={manejarArchivo}
-                disabled={procesandoImagen}
                 className="block w-full text-sm text-gray-600 file:mr-3 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-bold file:bg-[#005da4] file:text-white hover:file:bg-[#00c0f3] file:cursor-pointer cursor-pointer disabled:opacity-50"
               />
               <p className="text-xs text-gray-400 mt-2">
-                Máximo {MAX_TAMANO_MB} MB. Se reduce automáticamente a 800px de ancho.
+                Máximo {MAX_TAMANO_MB} MB.
               </p>
-              {procesandoImagen && (
-                <p className="text-xs text-blue-600 mt-2 font-semibold">Procesando imagen...</p>
-              )}
             </div>
 
             {/* O pegar URL */}
@@ -243,7 +254,7 @@ export default function Registro() {
                 <div className="flex-grow">
                   <p className="text-xs font-bold text-gray-500 uppercase tracking-wide mb-1">Vista previa</p>
                   <p className="text-xs text-gray-500">
-                    {archivoImagen ? 'Imagen comprimida lista para guardar.' : 'Imagen externa por URL.'}
+                    {archivoImagen ? 'Imagen lista para subir.' : 'Imagen externa por URL.'}
                   </p>
                   <button
                     type="button"
@@ -276,10 +287,10 @@ export default function Registro() {
 
           <button
             type="submit"
-            disabled={mostrarExito}
-            className={`w-full text-white font-bold py-3 px-4 rounded transition mt-8 shadow-sm ${mostrarExito ? 'bg-green-500 cursor-not-allowed' : 'bg-[#005da4] hover:bg-[#00c0f3]'}`}
+            disabled={enviando}
+            className={`w-full text-white font-bold py-3 px-4 rounded transition mt-8 shadow-sm ${enviando ? 'bg-green-500 cursor-not-allowed' : 'bg-[#005da4] hover:bg-[#00c0f3]'}`}
           >
-            {mostrarExito ? 'Procesando...' : 'Publicar Registro'}
+            {enviando ? 'Publicando...' : 'Publicar Registro'}
           </button>
         </form>
       </div>

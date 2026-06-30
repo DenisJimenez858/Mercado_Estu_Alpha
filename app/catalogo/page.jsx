@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import PublicacionCard from '../../components/PublicacionCard';
+import SkeletonCard from '../../components/SkeletonCard';
 import { buscarPorNombre, filtrarPorCategoria } from '../../lib/funciones';
 import { getPublicaciones } from '../../lib/publicaciones';
 import { getConfig } from '../../lib/config';
@@ -10,16 +11,21 @@ export default function Catalogo() {
   const [inventario, setInventario] = useState([]);
   const [categoriasDisponibles, setCategoriasDisponibles] = useState([]);
   const [carrerasDisponibles, setCarrerasDisponibles] = useState([]);
+  const [cargando, setCargando] = useState(true);
 
   const [busqueda, setBusqueda] = useState('');
   const [categoriaFiltro, setCategoriaFiltro] = useState('Todas');
   const [carreraFiltro, setCarreraFiltro] = useState('Todas');
 
   useEffect(() => {
-    getPublicaciones({ soloAprobadas: true }).then(setInventario);
-    getConfig().then((cfg) => {
+    Promise.all([
+      getPublicaciones({ soloAprobadas: true }),
+      getConfig(),
+    ]).then(([pubs, cfg]) => {
+      setInventario(pubs);
       setCategoriasDisponibles(cfg.categorias);
       setCarrerasDisponibles(cfg.carreras);
+      setCargando(false);
     });
   }, []);
 
@@ -82,12 +88,16 @@ export default function Catalogo() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {listaMostrada.map((item) => (
-          <PublicacionCard key={item.id} item={item} />
-        ))}
+        {cargando ? (
+          Array.from({ length: 6 }).map((_, i) => <SkeletonCard key={i} />)
+        ) : (
+          listaMostrada.map((item) => (
+            <PublicacionCard key={item.id} item={item} />
+          ))
+        )}
       </div>
 
-      {listaMostrada.length === 0 && (
+      {!cargando && listaMostrada.length === 0 && (
         <div className="text-center py-12 bg-white rounded-lg border border-gray-200 mt-6">
           <div className="text-4xl mb-4">🔍</div>
           <p className="text-xl font-bold text-gray-600">No se encontraron resultados</p>

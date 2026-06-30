@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '../../lib/AuthContext';
+import { useToast } from '../../lib/ToastContext';
 
 export default function RegistroCuenta() {
   const [nombre, setNombre] = useState('');
@@ -15,6 +16,7 @@ export default function RegistroCuenta() {
   const [enviando, setEnviando] = useState(false);
   const router = useRouter();
   const { registrar, autenticado, cargando } = useAuth();
+  const { mostrarExito, mostrarError } = useToast();
 
   useEffect(() => {
     if (cargando || !autenticado) return;
@@ -47,8 +49,11 @@ export default function RegistroCuenta() {
 
     if (!resultado.ok) {
       setError(resultado.error);
+      mostrarError(resultado.error);
       return;
     }
+
+    mostrarExito('Cuenta creada con éxito.');
 
     if (resultado.sesionActiva) {
       setMensajeExito('Cuenta creada con éxito. Redirigiendo...');

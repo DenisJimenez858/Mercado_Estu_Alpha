@@ -1,13 +1,21 @@
+"use client";
+
+import { useState } from 'react';
 import Link from 'next/link';
 import { placeholderDe } from '../lib/funciones';
+import ModalConfirmar from './ModalConfirmar';
 
-export default function PublicacionCard({ item }) {
+export default function PublicacionCard({ item, correoUsuario = null, onEliminar = null, esPaginaPerfil = false }) {
+  const [modalEliminar, setModalEliminar] = useState(false);
+
   const badgeColor = item.tipo === 'producto' ? 'bg-blue-100 text-blue-800' : 'bg-green-100 text-green-800';
   const ph = placeholderDe(item.categoria);
   const moderacion = item.estadoModeracion ?? 'Aprobado';
   const esPendiente = moderacion === 'Pendiente';
   const esRechazado = moderacion === 'Rechazado';
   const visibleAlPublico = moderacion === 'Aprobado';
+  const esDueno = Boolean(correoUsuario) && item.vendedorCorreo === correoUsuario;
+  const mostrarAccionesDueno = esDueno && esPaginaPerfil;
 
   // Si no está aprobado, la tarjeta no enlaza al detalle público
   const ContenedorImagen = visibleAlPublico ? Link : 'div';
@@ -80,8 +88,34 @@ export default function PublicacionCard({ item }) {
               {esPendiente ? 'Visible solo después de la aprobación' : 'No visible en el catálogo público'}
             </p>
           )}
+
+          {mostrarAccionesDueno && (
+            <div className="flex gap-2 mt-2">
+              <Link
+                href={`/editar/${item.id}`}
+                className="flex-1 text-center bg-yellow-400 text-yellow-900 text-xs font-bold py-2 rounded hover:bg-yellow-500 transition"
+              >
+                Editar
+              </Link>
+              <button
+                onClick={() => setModalEliminar(true)}
+                className="flex-1 bg-red-500 text-white text-xs font-bold py-2 rounded hover:bg-red-600 transition"
+              >
+                Eliminar
+              </button>
+            </div>
+          )}
         </div>
       </div>
+
+      <ModalConfirmar
+        abierto={modalEliminar}
+        titulo="Eliminar publicación"
+        mensaje={`¿Seguro que deseas eliminar "${item.nombre}"? Esta acción no se puede deshacer.`}
+        textoConfirmar="Sí, eliminar"
+        onConfirmar={() => { setModalEliminar(false); onEliminar?.(item.id); }}
+        onCancelar={() => setModalEliminar(false)}
+      />
     </div>
   );
 }
