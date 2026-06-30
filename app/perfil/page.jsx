@@ -1,50 +1,21 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import Link from 'next/link';
 import PublicacionCard from '../../components/PublicacionCard';
+import RutaProtegida from '../../components/RutaProtegida';
 import { useAuth } from '../../lib/AuthContext';
 import { getMisPublicaciones } from '../../lib/publicaciones';
 
 export default function Perfil() {
-  const { usuario, cargando } = useAuth();
+  const { usuario } = useAuth();
   const [misArticulos, setMisArticulos] = useState([]);
 
   useEffect(() => {
     getMisPublicaciones(usuario).then(setMisArticulos);
   }, [usuario]);
 
-  if (cargando) {
-    return (
-      <main className="min-h-screen p-8 max-w-6xl mx-auto">
-        <p className="text-gray-500">Cargando sesión...</p>
-      </main>
-    );
-  }
-
-  if (!usuario) {
-    return (
-      <main className="min-h-screen p-8 max-w-6xl mx-auto">
-        <div className="bg-white p-12 rounded-xl shadow-sm border-t-4 border-[#ffe06a] text-center">
-          <span className="text-5xl mb-4 block">🔒</span>
-          <h1 className="text-2xl font-black text-[#005da4] uppercase tracking-tighter mb-2">
-            Acceso requerido
-          </h1>
-          <p className="text-gray-600 mb-6">
-            Debes iniciar sesión para ver tu dashboard personal.
-          </p>
-          <Link
-            href="/login"
-            className="inline-block bg-[#005da4] text-white px-6 py-3 rounded font-bold hover:bg-[#00c0f3] transition shadow-sm"
-          >
-            Ir a Iniciar Sesión
-          </Link>
-        </div>
-      </main>
-    );
-  }
-
   return (
+    <RutaProtegida requiereAuth>
     <main className="min-h-screen p-8 max-w-6xl mx-auto font-sans">
       <div className="bg-white p-8 rounded-xl shadow-sm border-t-4 border-[#00c0f3] mb-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
@@ -54,8 +25,8 @@ export default function Perfil() {
 
         <div className="bg-gray-50 p-4 rounded border border-gray-200 text-sm">
           <p className="text-gray-500 font-bold mb-1 text-xs uppercase tracking-wider">Sesión activa</p>
-          <p className="font-bold text-[#005da4]">{usuario.nombre}</p>
-          <p className="text-gray-500 text-xs">{usuario.correo}</p>
+          <p className="font-bold text-[#005da4]">{usuario?.nombre}</p>
+          <p className="text-gray-500 text-xs">{usuario?.correo}</p>
         </div>
       </div>
 
@@ -80,5 +51,6 @@ export default function Perfil() {
         </div>
       )}
     </main>
+    </RutaProtegida>
   );
 }

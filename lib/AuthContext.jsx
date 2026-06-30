@@ -1,27 +1,33 @@
 "use client";
 
 import { createContext, useContext, useState, useEffect } from "react";
+import { createClient } from "./supabase";
 
 const AuthContext = createContext(null);
+const supabase = createClient();
 
-const CUENTAS_AUTORIZADAS = {
-  "admin@mercado.com": {
-    password: "1234",
-    nombre: "Administrador",
-    rol: "admin",
-  },
-  "estudiante@gmail.com": {
-    password: "ucr2026",
-    nombre: "Juan Perez",
-    rol: "estudiante",
-  },
-};
+function mapMensajeError(mensaje) {
+  if (mensaje === "Invalid login credentials") {
+    return "Credenciales incorrectas. Verifica tu correo o contraseña.";
+  }
+  return mensaje;
+}
 
-const DOMINIOS_AUTORIZADOS = [".com", ".ac.cr"];
+async function cargarPerfil(user) {
+  const { data: perfil, error } = await supabase
+    .from("perfiles")
+    .select("nombre, rol")
+    .eq("id", user.id)
+    .maybeSingle();
 
-export function validarDominio(correo) {
-  const limpio = correo.toLowerCase().trim();
-  return DOMINIOS_AUTORIZADOS.some((d) => limpio.endsWith(d));
+  if (error) console.error("cargarPerfil:", error);
+
+  return {
+    id: user.id,
+    correo: user.email,
+    nombre: perfil?.nombre ?? "Usuario",
+    rol: perfil?.rol ?? "estudiante",
+  };
 }
 
 export function AuthProvider({ children }) {
@@ -29,44 +35,72 @@ export function AuthProvider({ children }) {
   const [cargando, setCargando] = useState(true);
 
   useEffect(() => {
-    try {
-      const guardada = localStorage.getItem("sesionUmarket");
-      if (guardada) setUsuario(JSON.parse(guardada));
-    } catch {
-    }
-    setCargando(false);
+    let activo = true;
+
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
+      if (session?.user) {
+        const sesion = await cargarPerfil(session.user);
+        if (activo) setUsuario(sesion);
+      }
+      if (activo) setCargando(false);
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (event === "SIGNED_IN" && session?.user) {
+        const sesion = await cargarPerfil(session.user);
+        if (activo) setUsuario(sesion);
+      } else if (event === "SIGNED_OUT") {
+        if (activo) setUsuario(null);
+      }
+    });
+
+    return () => {
+      activo = false;
+      listener?.subscription?.unsubscribe();
+    };
   }, []);
 
-  const login = (correo, password) => {
-    if (!validarDominio(correo)) {
-      return { ok: false, error: 'El correo debe terminar en ".com" o ".ac.cr"' };
+  const login = async (correo, password) => {
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: correo,
+      password,
+    });
+
+    if (error) {
+      return { ok: false, error: mapMensajeError(error.message) };
     }
 
-    const cuenta = CUENTAS_AUTORIZADAS[correo.toLowerCase().trim()];
-    if (!cuenta || cuenta.password !== password) {
-      return { ok: false, error: "Credenciales incorrectas. Verifica tu correo o contraseña." };
-    }
-
-    const sesion = {
-      correo: correo.toLowerCase().trim(),
-      nombre: cuenta.nombre,
-      rol: cuenta.rol,
-    };
+    const sesion = await cargarPerfil(data.user);
     setUsuario(sesion);
-    localStorage.setItem("sesionUmarket", JSON.stringify(sesion));
     return { ok: true, usuario: sesion };
   };
 
-  const logout = () => {
+  const logout = async () => {
+    await supabase.auth.signOut();
     setUsuario(null);
-    localStorage.removeItem("sesionUmarket");
+  };
+
+  const registrar = async (correo, password, nombre) => {
+    const { data, error } = await supabase.auth.signUp({
+      email: correo,
+      password,
+      options: {
+        data: { nombre, rol: "estudiante" },
+      },
+    });
+
+    if (error) {
+      return { ok: false, error: mapMensajeError(error.message) };
+    }
+
+    return { ok: true, sesionActiva: data.session !== null };
   };
 
   const isAdmin = usuario?.rol === "admin";
   const autenticado = usuario !== null;
 
   return (
-    <AuthContext.Provider value={{ usuario, login, logout, isAdmin, autenticado, cargando }}>
+    <AuthContext.Provider value={{ usuario, login, logout, registrar, isAdmin, autenticado, cargando }}>
       {children}
     </AuthContext.Provider>
   );

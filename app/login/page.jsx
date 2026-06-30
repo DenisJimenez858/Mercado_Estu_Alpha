@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { useAuth } from '../../lib/AuthContext';
 
 export default function Login() {
@@ -9,13 +10,18 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const router = useRouter();
-  const { login } = useAuth();
+  const { login, autenticado, isAdmin, cargando } = useAuth();
 
-  const manejarLogin = (e) => {
+  useEffect(() => {
+    if (cargando || !autenticado) return;
+    router.push(isAdmin ? '/administracion' : '/catalogo');
+  }, [cargando, autenticado, isAdmin, router]);
+
+  const manejarLogin = async (e) => {
     e.preventDefault();
     setError('');
 
-    const resultado = login(correo, password);
+    const resultado = await login(correo, password);
     if (!resultado.ok) {
       setError(resultado.error);
       return;
@@ -75,10 +81,11 @@ export default function Login() {
             Entrar
           </button>
 
-          <div className="text-xs text-gray-400 text-center border-t pt-4 leading-relaxed">
-            <p className="font-semibold mb-1">Cuentas de prueba (Beta):</p>
-            <p>admin@mercado.com / 1234</p>
-            <p>estudiante@gmail.com / ucr2026</p>
+          <div className="text-sm text-gray-500 text-center border-t pt-4">
+            ¿No tienes cuenta?{' '}
+            <Link href="/registro-cuenta" className="text-blue-700 font-bold hover:underline">
+              Regístrate aquí
+            </Link>
           </div>
         </form>
       </div>

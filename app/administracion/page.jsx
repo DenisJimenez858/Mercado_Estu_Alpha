@@ -18,6 +18,7 @@ import {
 } from '../../lib/config';
 import { placeholderDe } from '../../lib/funciones';
 import { useAuth } from '../../lib/AuthContext';
+import RutaProtegida from '../../components/RutaProtegida';
 
 export default function Administracion() {
   const { usuario } = useAuth();
@@ -91,8 +92,9 @@ export default function Administracion() {
     .reduce((acumulador, item) => acumulador + Number(item.precio), 0);
 
   return (
+    <RutaProtegida requiereAuth requiereAdmin>
     <main className="min-h-screen p-8 max-w-6xl mx-auto font-sans">
-      
+
       {/* CABECERA Y NAVEGADOR DE PESTAÑAS */}
       <div className="mb-6 border-b pb-4 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
         <div>
@@ -348,5 +350,6 @@ export default function Administracion() {
         </div>
       )}
     </main>
+    </RutaProtegida>
   );
 }

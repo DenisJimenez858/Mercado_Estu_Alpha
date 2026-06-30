@@ -6,6 +6,7 @@ import { useAuth } from '../../lib/AuthContext';
 import { crearPublicacion } from '../../lib/publicaciones';
 import { getConfig } from '../../lib/config';
 import { comprimirImagen } from '../../lib/funciones';
+import RutaProtegida from '../../components/RutaProtegida';
 
 const MAX_TAMANO_MB = 5;
 
@@ -116,6 +117,7 @@ export default function Registro() {
   };
 
   return (
+    <RutaProtegida requiereAuth>
     <main className="min-h-screen p-8 max-w-3xl mx-auto relative overflow-hidden">
       <div className={`fixed top-24 right-8 z-50 bg-green-500 text-white px-6 py-4 rounded-lg shadow-2xl font-bold flex items-start gap-3 transition-transform duration-500 max-w-sm ${mostrarExito ? 'translate-x-0 opacity-100' : 'translate-x-full opacity-0'}`}>
         <span className="text-2xl">✓</span>
@@ -282,5 +284,6 @@ export default function Registro() {
         </form>
       </div>
     </main>
+    </RutaProtegida>
   );
 }
